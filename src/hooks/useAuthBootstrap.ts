@@ -46,7 +46,7 @@ export const useAuthBootstrap = () => {
           await getCurrentUser();
 
         setUser(userResponse.data.user);
-      } catch(error) {
+      } catch {
         /*
         ========================================
         USER NOT AUTHENTICATED

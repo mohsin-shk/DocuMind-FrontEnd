@@ -1,10 +1,20 @@
 import { useState, useEffect, useRef, type FC } from "react";
 import { Link } from "react-router-dom";
+import {
+  Database,
+  FileDiff,
+  FileText,
+  Lock,
+  MessagesSquare,
+  Rows3,
+  TextSearch,
+  type LucideIcon,
+} from "lucide-react";
+import HeroDemo from "./HeroDemo";
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface Node {
   label: string;
   x: number;
-  color: string;
 }
 
 interface Particle {
@@ -13,12 +23,11 @@ interface Particle {
   y: number;
   t: number;
   speed: number;
-  color: string;
   r: number;
 }
 
 interface FeatCardProps {
-  icon: string;
+  icon: LucideIcon;
   title: string;
   desc: string;
 }
@@ -30,25 +39,20 @@ interface StepProps {
   last: boolean;
 }
 
-interface TypeWriterProps {
-  texts: string[];
-  speed?: number;
-}
-
 // ─── Animated Pipeline Canvas ────────────────────────────────────────────────
+const NODES: Node[] = [
+  { label: "Upload",   x: 0.07 },
+  { label: "Extract",  x: 0.245 },
+  { label: "Chunk",    x: 0.42 },
+  { label: "Embed",    x: 0.595 },
+  { label: "Pinecone", x: 0.77 },
+  { label: "Answer",   x: 0.935 },
+];
+
 const PipelineCanvas: FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef   = useRef<number>(0);
   const particles = useRef<Particle[]>([]);
-
-  const NODES: Node[] = [
-    { label: "Upload",   x: 0.07,  color: "#22c55e" },
-    { label: "Extract",  x: 0.245, color: "#4ade80" },
-    { label: "Chunk",    x: 0.42,  color: "#86efac" },
-    { label: "Embed",    x: 0.595, color: "#4ade80" },
-    { label: "Pinecone", x: 0.77,  color: "#22c55e" },
-    { label: "Answer",   x: 0.935, color: "#16a34a" },
-  ];
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,7 +73,6 @@ const PipelineCanvas: FC = () => {
       fromX: a.x, toX: b.x, y: 0.5,
       t: Math.random(),
       speed: 0.0028 + Math.random() * 0.0025,
-      color: a.color,
       r: 2 + Math.random() * 1.8,
     });
 
@@ -84,38 +87,41 @@ const PipelineCanvas: FC = () => {
       const H = canvas.offsetHeight;
       ctx.clearRect(0, 0, W, H);
 
+      // follows the theme: the canvas inherits --dm-primary as its text colour
+      const color = getComputedStyle(canvas).color;
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.5;
+
       // edges
+      ctx.globalAlpha = 0.25;
       for (let i = 0; i < NODES.length - 1; i++) {
         const ax = NODES[i].x * W, bx = NODES[i + 1].x * W, my = H * 0.5;
-        const g = ctx.createLinearGradient(ax, my, bx, my);
-        g.addColorStop(0, NODES[i].color + "40");
-        g.addColorStop(1, NODES[i + 1].color + "40");
         ctx.beginPath();
         ctx.moveTo(ax, my); ctx.lineTo(bx, my);
-        ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.stroke();
       }
 
       // nodes
       NODES.forEach(n => {
         const nx = n.x * W, ny = H * 0.5;
-        const glow = ctx.createRadialGradient(nx, ny, 0, nx, ny, 32);
-        glow.addColorStop(0, n.color + "28"); glow.addColorStop(1, "transparent");
-        ctx.beginPath(); ctx.arc(nx, ny, 32, 0, Math.PI * 2);
-        ctx.fillStyle = glow; ctx.fill();
+        ctx.globalAlpha = 0.6;
         ctx.beginPath(); ctx.arc(nx, ny, 16, 0, Math.PI * 2);
-        ctx.strokeStyle = n.color + "99"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.stroke();
+        ctx.globalAlpha = 1;
         ctx.beginPath(); ctx.arc(nx, ny, 6, 0, Math.PI * 2);
-        ctx.fillStyle = n.color; ctx.fill();
+        ctx.fill();
       });
 
       // particles
+      ctx.globalAlpha = 0.8;
       particles.current.forEach(p => {
         p.t += p.speed;
         if (p.t > 1) p.t = 0;
         const px = (p.fromX + (p.toX - p.fromX) * p.t) * W;
         const py = p.y * H;
         ctx.beginPath(); ctx.arc(px, py, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = p.color + "CC"; ctx.fill();
+        ctx.fill();
       });
 
       // spawn
@@ -134,12 +140,11 @@ const PipelineCanvas: FC = () => {
       cancelAnimationFrame(animRef.current);
       window.removeEventListener("resize", resize);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
     <div style={{ position: "relative", width: "100%", height: 128 }}>
-      <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
+      <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block", color: "var(--dm-primary)" }} />
       <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "space-between", padding: "0 4%" }}>
         {NODES.map(n => (
           <span key={n.label} style={{ fontSize: "0.62rem", fontWeight: 600, color: "var(--dm-muted)", fontFamily: "var(--font-sans)", letterSpacing: "0.04em" }}>
@@ -151,47 +156,8 @@ const PipelineCanvas: FC = () => {
   );
 };
 
-// ─── Typewriter ──────────────────────────────────────────────────────────────
-const TypeWriter: FC<TypeWriterProps> = ({ texts, speed = 58 }) => {
-  const [display, setDisplay] = useState<string>("");
-  const [idx, setIdx]         = useState<number>(0);
-  const [ch, setCh]           = useState<number>(0);
-  const [del, setDel]         = useState<boolean>(false);
-
-  useEffect(() => {
-    const cur = texts[idx % texts.length];
-    const t = setTimeout(() => {
-      if (!del) {
-        setDisplay(cur.slice(0, ch + 1));
-        if (ch + 1 === cur.length) {
-          setTimeout(() => setDel(true), 1800);
-        } else {
-          setCh(c => c + 1);
-        }
-      } else {
-        setDisplay(cur.slice(0, ch - 1));
-        if (ch - 1 === 0) {
-          setDel(false);
-          setIdx(i => (i + 1) % texts.length);
-          setCh(0);
-        } else {
-          setCh(c => c - 1);
-        }
-      }
-    }, del ? speed / 2 : speed);
-    return () => clearTimeout(t);
-  }, [ch, del, idx, texts, speed]);
-
-  return (
-    <span style={{ color: "var(--dm-primary)", fontWeight: 600 }}>
-      {display}
-      <span style={{ animation: "dm-blink 1s step-end infinite", color: "var(--dm-primary)" }}>|</span>
-    </span>
-  );
-};
-
 // ─── Feature Card ────────────────────────────────────────────────────────────
-const FeatCard: FC<FeatCardProps> = ({ icon, title, desc }) => {
+const FeatCard: FC<FeatCardProps> = ({ icon: Icon, title, desc }) => {
   const [hov, setHov] = useState<boolean>(false);
   return (
     <div
@@ -200,23 +166,22 @@ const FeatCard: FC<FeatCardProps> = ({ icon, title, desc }) => {
       style={{
         background: "var(--dm-card)",
         border: `1px solid ${hov ? "var(--dm-primary-dim)" : "var(--dm-border)"}`,
-        borderRadius: 14, padding: "26px 24px",
-        transition: "border-color 0.2s, transform 0.2s, box-shadow 0.2s",
+        borderRadius: "calc(var(--radius) * 1.4)", padding: "26px 24px",
+        transition: "border-color 0.2s, transform 0.2s",
         transform: hov ? "translateY(-3px)" : "none",
-        boxShadow: hov ? "0 0 24px var(--dm-primary-glow)" : "none",
         cursor: "default", position: "relative", overflow: "hidden",
       }}
     >
       {hov && (
         <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2,
-          background: "linear-gradient(90deg, var(--dm-primary), transparent)" }} />
+          background: "var(--highlight)" }} />
       )}
       <div style={{
-        width: 42, height: 42, borderRadius: 10,
+        width: 42, height: 42, borderRadius: "var(--radius)",
         background: "var(--dm-primary-subtle)",
         display: "grid", placeItems: "center",
-        fontSize: "1.2rem", marginBottom: 14,
-      }}>{icon}</div>
+        color: "var(--dm-on-subtle)", marginBottom: 14,
+      }}><Icon size={20} aria-hidden="true" /></div>
       <div style={{ fontWeight: 600, marginBottom: 7, fontFamily: "var(--font-sans)", fontSize: "0.95rem" }}>{title}</div>
       <div style={{ fontSize: "0.855rem", color: "var(--dm-muted)", lineHeight: 1.65 }}>{desc}</div>
     </div>
@@ -233,7 +198,7 @@ const Step: FC<StepProps> = ({ num, title, desc, last }) => (
         border: "1.5px solid var(--dm-primary-dim)",
         display: "grid", placeItems: "center",
         fontFamily: "var(--font-sans)", fontSize: "0.72rem", fontWeight: 700,
-        color: "var(--dm-primary)",
+        color: "var(--dm-on-subtle)",
       }}>{num}</div>
       {!last && <div style={{ width: 1, flex: 1, minHeight: 28, background: "var(--dm-border)", margin: "5px 0" }} />}
     </div>
@@ -246,11 +211,7 @@ const Step: FC<StepProps> = ({ num, title, desc, last }) => (
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 const LandingPage: FC = () => {
-  
-  
   const [scrolled, setScrolled] = useState<boolean>(false);
-  const isDark = () => document.documentElement.classList.contains("dark");
-  const [dark, setDark] = useState<boolean>(isDark);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -258,64 +219,55 @@ const LandingPage: FC = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  useEffect(() => {
-    const obs = new MutationObserver(() =>
-      setDark(document.documentElement.classList.contains("dark"))
-    );
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-
   const steps: Array<{ num: string; title: string; desc: string }> = [
-    { num: "01", title: "Upload your document",  desc: "Drop a document. DocuMind extracts raw text while preserving structure, layout, and paragraph boundaries." },
-    { num: "02", title: "Semantic chunking",      desc: "Text is split into overlapping chunks — large enough for context, small enough for precision." },
+    { num: "01", title: "Upload your document",  desc: "Add a PDF, DOCX or TXT file. DocuMind extracts the text from it." },
+    { num: "02", title: "Split into chunks",      desc: "The text is split into overlapping chunks: large enough for context, small enough for precision." },
     { num: "03", title: "Generate embeddings",    desc: "Each chunk is encoded into a 1536-dimensional vector using OpenAI's embedding model." },
-    { num: "04", title: "Store in Pinecone",      desc: "Vectors are upserted into your personal Pinecone namespace for instant, private retrieval." },
-    { num: "05", title: "Query & retrieve",       desc: "Your question is embedded and the top-k most semantically relevant chunks are fetched in milliseconds." },
-    { num: "06", title: "GPT-4.1 mini answers",    desc: "Retrieved context + your question → a grounded, sourced answer with the exact document reference." },
+    { num: "04", title: "Store in Pinecone",      desc: "The vectors go into your own Pinecone namespace, separate from other users." },
+    { num: "05", title: "Query & retrieve",       desc: "Your question is embedded too, and the chunks closest to it in meaning are retrieved." },
+    { num: "06", title: "GPT-4.1 mini answers",    desc: "The model gets those chunks and your question, and writes an answer that names the documents it drew on." },
   ];
 
   const features: FeatCardProps[] = [
-    { icon: "🔍", title: "Grounded answers",    desc: "Every response is sourced directly from your document's vector chunks. No hallucinations, no guessing." },
-    { icon: "💬", title: "Persistent chat",     desc: "Full conversation history with context-aware follow-ups across sessions — just like talking to a colleague." },
-    { icon: "📊", title: "Document comparison", desc: "Upload two files and DocuMind highlights differences, contradictions, and overlapping clauses automatically." },
-    { icon: "⚡", title: "Semantic chunking",   desc: "Paragraph-aware overlapping chunks preserve meaning and maximise retrieval precision on complex documents." },
-    { icon: "🌲", title: "Pinecone storage",    desc: "High-dimensional embeddings stored in Pinecone for sub-100ms nearest-neighbour retrieval at scale." },
-    { icon: "🔒", title: "Private by design",   desc: "Documents are processed and namespaced per user. Nothing crosses account boundaries." },
+    { icon: TextSearch, title: "Grounded answers",    desc: "Answers come from your document's text. If something isn't in there, DocuMind is instructed to say so." },
+    { icon: MessagesSquare, title: "Persistent chat",     desc: "Every conversation is saved, so you can come back to earlier questions and answers." },
+    { icon: FileDiff, title: "Document comparison", desc: "Put two documents in one chat and ask how they differ. DocuMind searches both for the answer." },
+    { icon: Rows3, title: "Paragraph-aware chunks", desc: "Text is split at paragraph and sentence breaks where possible, with overlap so less context is lost." },
+    { icon: Database, title: "Pinecone storage",    desc: "Embeddings are stored in Pinecone, so questions are matched by meaning and not just keywords." },
+    { icon: Lock, title: "Private by design",   desc: "Documents are processed and namespaced per user. Nothing crosses account boundaries." },
   ];
 
   interface CompareRow { a: React.ReactNode; b: React.ReactNode; }
   const compareRows: CompareRow[] = [
-    { a: <><b>Liability cap:</b> $500,000 aggregate</>,  b: <><b>Liability cap:</b> $1,200,000 aggregate <span className="dm-diff">↑ CHANGED</span></> },
-    { a: <><b>Termination notice:</b> 30 days</>,        b: <><b>Termination notice:</b> 60 days <span className="dm-diff">↑ CHANGED</span></> },
+    { a: <><b>Liability cap:</b> $500,000 aggregate</>,  b: <><b>Liability cap:</b> $1,200,000 aggregate</> },
+    { a: <><b>Termination notice:</b> 30 days</>,        b: <><b>Termination notice:</b> 60 days</> },
     { a: <><b>Governing law:</b> California</>,          b: <><b>Governing law:</b> California</> },
-    { a: <><b>Auto-renewal:</b> Not present</>,          b: <><b>Auto-renewal:</b> Annual, 90-day opt-out <span className="dm-diff">NEW</span></> },
+    { a: <><b>Auto-renewal:</b> Not present</>,          b: <><b>Auto-renewal:</b> Annual, 90-day opt-out</> },
   ];
 
   return (
     <>
       <style>{`
         .dm-root {
-          --dm-bg:             ${dark ? "oklch(0.13 0.01 250)" : "oklch(0.98 0 0)"};
-          --dm-card:           ${dark ? "oklch(0.17 0.01 250)" : "oklch(0.96 0 0)"};
-          --dm-card2:          ${dark ? "oklch(0.19 0.01 250)" : "oklch(0.93 0 0)"};
-          --dm-border:         ${dark ? "oklch(1 0 0 / 8%)"    : "oklch(0.88 0 0)"};
-          --dm-fg:             ${dark ? "oklch(0.93 0 0)"      : "oklch(0.15 0 0)"};
-          --dm-muted:          ${dark ? "oklch(0.58 0.01 250)" : "oklch(0.5 0 0)"};
-          --dm-primary:        ${dark ? "oklch(0.65 0.2 162)"  : "oklch(0.45 0.18 162)"};
-          --dm-primary-fg:     ${dark ? "oklch(0.13 0.01 250)" : "oklch(0.98 0 0)"};
-          --dm-primary-dim:    ${dark ? "oklch(0.65 0.2 162 / 35%)" : "oklch(0.55 0.18 162 / 30%)"};
-          --dm-primary-subtle: ${dark ? "oklch(0.25 0.05 162)" : "oklch(0.92 0.03 162)"};
-          --dm-primary-glow:   ${dark ? "oklch(0.65 0.2 162 / 12%)" : "oklch(0.55 0.18 162 / 10%)"};
-          --font-sans: 'Geist Variable', sans-serif;
+          --dm-bg:             var(--background);
+          --dm-card:           var(--card);
+          --dm-card2:          var(--muted);
+          --dm-border:         var(--border);
+          --dm-fg:             var(--foreground);
+          --dm-muted:          var(--muted-foreground);
+          --dm-primary:        var(--primary);
+          --dm-primary-fg:     var(--primary-foreground);
+          --dm-primary-dim:    color-mix(in oklch, var(--primary) 35%, transparent);
+          --dm-primary-subtle: var(--accent);
+          --dm-on-subtle:      var(--accent-foreground);
+          --font-sans: var(--font-body);
           background: var(--dm-bg);
           color: var(--dm-fg);
           font-family: var(--font-sans);
           min-height: 100vh;
         }
-        @keyframes dm-blink  { 0%,100%{opacity:1} 50%{opacity:0} }
+        @keyframes dm-mark { from{background-size:0 88%} }
         @keyframes dm-fadeUp { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes dm-pulse  { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
 
         /* NAV */
         .dm-nav {
@@ -326,59 +278,72 @@ const LandingPage: FC = () => {
           border-bottom:1px solid transparent;
         }
         .dm-nav.scrolled {
-          background:${dark ? "rgba(17,19,30,0.88)" : "rgba(250,250,250,0.88)"};
+          background:color-mix(in oklch, var(--dm-bg) 88%, transparent);
           backdrop-filter:blur(16px);
           border-color:var(--dm-border);
         }
-        .dm-logo { font-size:1.15rem; font-weight:700; letter-spacing:-0.03em; color:var(--dm-primary); font-family:var(--font-sans); display:flex; flex-direction:column; line-height:1.1; }
+        .dm-logo { font-size:1.15rem; font-weight:700; letter-spacing:-0.03em; color:var(--dm-primary); font-family:var(--font-display); display:flex; flex-direction:column; line-height:1.1; }
         .dm-logo span { font-size:0.62rem; font-weight:400; color:var(--dm-muted); letter-spacing:0; }
         .dm-navlinks { display:flex; gap:28px; }
         .dm-navlinks a { font-size:0.85rem; font-weight:500; color:var(--dm-muted); text-decoration:none; transition:color 0.2s; }
         .dm-navlinks a:hover { color:var(--dm-fg); }
         .dm-nav-cta {
           background:var(--dm-primary); color:var(--dm-primary-fg);
-          border:none; padding:8px 20px; border-radius:0.625rem;
+          border:none; padding:8px 20px; border-radius:var(--radius);
           font-size:0.83rem; font-weight:600; cursor:pointer;
           font-family:var(--font-sans); transition:opacity 0.2s, transform 0.15s;
         }
         .dm-nav-cta:hover { opacity:0.87; transform:translateY(-1px); }
 
         /* HERO */
-        .dm-hero { min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:110px 48px 80px; position:relative; overflow:hidden; }
-        .dm-hero-bg { position:absolute; inset:0; pointer-events:none; background: radial-gradient(ellipse 70% 55% at 50% 0%, ${dark ? "oklch(0.65 0.2 162 / 9%)" : "oklch(0.55 0.18 162 / 6%)"} 0%, transparent 70%), radial-gradient(ellipse 50% 45% at 85% 85%, ${dark ? "oklch(0.65 0.2 162 / 5%)" : "oklch(0.55 0.18 162 / 4%)"} 0%, transparent 60%); }
-        .dm-hero-grid { position:absolute; inset:0; pointer-events:none; background-image: linear-gradient(${dark ? "oklch(1 0 0 / 4%)" : "oklch(0 0 0 / 4%)"} 1px, transparent 1px), linear-gradient(90deg, ${dark ? "oklch(1 0 0 / 4%)" : "oklch(0 0 0 / 4%)"} 1px, transparent 1px); background-size:56px 56px; mask-image:radial-gradient(ellipse 85% 85% at 50% 50%, black 20%, transparent 100%); }
-        .dm-badge { display:inline-flex; align-items:center; gap:8px; background:var(--dm-primary-subtle); border:1px solid var(--dm-primary-dim); border-radius:100px; padding:5px 15px; font-size:0.75rem; font-weight:600; color:var(--dm-primary); margin-bottom:26px; position:relative; z-index:1; animation:dm-fadeUp 0.55s ease both; }
-        .dm-badge-dot { width:6px; height:6px; border-radius:50%; background:var(--dm-primary); animation:dm-pulse 2s infinite; }
-        .dm-title { font-size:clamp(2.5rem,6vw,4.6rem); font-weight:700; line-height:1.06; letter-spacing:-0.04em; position:relative; z-index:1; max-width:860px; animation:dm-fadeUp 0.55s 0.08s ease both; font-family:var(--font-sans); }
-        .dm-title-green { color:var(--dm-primary); }
-        .dm-sub { margin-top:18px; font-size:clamp(0.95rem,2vw,1.1rem); color:var(--dm-muted); max-width:520px; line-height:1.7; position:relative; z-index:1; animation:dm-fadeUp 0.55s 0.16s ease both; }
-        .dm-tw-row { position:relative; z-index:1; margin-top:18px; font-size:0.92rem; color:var(--dm-muted); animation:dm-fadeUp 0.55s 0.3s ease both; }
-        .dm-actions { display:flex; gap:12px; margin-top:34px; flex-wrap:wrap; justify-content:center; position:relative; z-index:1; animation:dm-fadeUp 0.55s 0.24s ease both; }
-        .dm-btn-primary { background:var(--dm-primary); color:var(--dm-primary-fg); border:none; padding:12px 28px; border-radius:0.625rem; font-size:0.9rem; font-weight:600; cursor:pointer; font-family:var(--font-sans); transition:opacity 0.2s, transform 0.15s, box-shadow 0.2s; box-shadow:0 0 20px var(--dm-primary-glow); }
-        .dm-btn-primary:hover { opacity:0.88; transform:translateY(-2px); box-shadow:0 0 32px var(--dm-primary-dim); }
-        .dm-btn-ghost { background:transparent; color:var(--dm-fg); border:1px solid var(--dm-border); padding:12px 28px; border-radius:0.625rem; font-size:0.9rem; font-weight:500; cursor:pointer; font-family:var(--font-sans); transition:border-color 0.2s, background 0.2s; }
-        .dm-btn-ghost:hover { border-color:var(--dm-primary-dim); background:var(--dm-primary-subtle); }
+        .dm-hero { max-width:1240px; min-height:100vh; margin:0 auto; padding:108px 48px 72px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.02fr); gap:64px; align-items:center; }
+        .dm-title { font-size:clamp(2.3rem,4.7vw,3.9rem); font-weight:700; line-height:1.08; letter-spacing:-0.04em; animation:dm-fadeUp 0.55s ease both; font-family:var(--font-display); }
+        .dm-mark { margin-left:-0.14em; white-space:nowrap; background:linear-gradient(transparent 12%, var(--highlight) 12% 92%, transparent 92%); color:var(--highlight-foreground); padding:0 0.14em; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+        .dm-sub { margin:22px 0 30px; font-size:1.12rem; color:var(--dm-muted); max-width:29em; line-height:1.6; animation:dm-fadeUp 0.55s 0.08s ease both; }
+        .dm-actions { display:flex; gap:12px; flex-wrap:wrap; animation:dm-fadeUp 0.55s 0.16s ease both; }
+        .dm-btn-primary { background:var(--dm-primary); color:var(--dm-primary-fg); border:none; padding:12px 28px; border-radius:var(--radius); font-size:0.9rem; font-weight:600; cursor:pointer; font-family:var(--font-sans); transition:opacity 0.2s, transform 0.15s; }
+        .dm-btn-primary:hover { opacity:0.88; transform:translateY(-2px); }
+        .dm-btn-ghost { background:transparent; color:var(--dm-fg); border:1px solid var(--dm-border); padding:12px 28px; border-radius:var(--radius); font-size:0.9rem; font-weight:500; cursor:pointer; font-family:var(--font-sans); transition:border-color 0.2s, background 0.2s; }
+        .dm-btn-ghost:hover { border-color:var(--dm-primary-dim); background:var(--dm-card2); }
+
+        /* HERO DEMO: the sheet stays white in dark mode because it is paper */
+        .dm-demo-questions { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+        .dm-demo-questions button { background:none; border:1px solid var(--dm-border); border-radius:var(--radius); padding:7px 13px; font:500 0.9rem/1.6 var(--font-sans); color:var(--dm-muted); cursor:pointer; }
+        .dm-demo-questions button:hover { color:var(--dm-fg); border-color:var(--dm-muted); }
+        .dm-demo-questions button:focus-visible { outline:2px solid var(--ring); outline-offset:3px; }
+        .dm-demo-questions button[aria-pressed="true"] { background:var(--dm-fg); border-color:var(--dm-fg); color:var(--dm-bg); }
+        .dm-sheet { background:#fff; color:oklch(0.28 0.02 262); border:1px solid var(--dm-border); border-bottom:0; border-radius:var(--radius) var(--radius) 0 0; padding:30px 36px 24px; }
+        .dm-sheet h2 { font-size:1.2rem; font-weight:700; line-height:1.3; letter-spacing:-0.015em; color:var(--highlight-foreground); }
+        .dm-sheet-file { font-size:0.82rem; color:oklch(0.5 0.015 260); margin:2px 0 18px; }
+        .dm-clause { display:grid; grid-template-columns:28px 1fr; margin-bottom:13px; font-size:0.93rem; line-height:1.65; }
+        .dm-clause b { font-weight:650; }
+        .dm-clause-num { color:oklch(0.5 0.015 260); font-variant-numeric:tabular-nums; }
+        .dm-clause mark { color:inherit; background:none; }
+        .dm-clause mark.on { background:linear-gradient(var(--highlight), var(--highlight)) no-repeat 0 50% / 100% 88%; animation:dm-mark 0.6s cubic-bezier(0.3,0,0.2,1); }
+        .dm-answer { min-height:104px; background:var(--dm-card); border:1px solid var(--dm-border); border-radius:0 0 var(--radius) var(--radius); padding:17px 36px 19px; }
+        .dm-answer p { font-size:1.03rem; font-weight:600; line-height:1.5; }
+        .dm-answer small { display:block; margin-top:5px; font-size:0.84rem; color:var(--dm-muted); }
 
         /* PIPELINE */
-        .dm-pipe-section { margin-top:60px; width:100%; max-width:860px; position:relative; z-index:1; animation:dm-fadeUp 0.55s 0.36s ease both; }
+        .dm-pipe-section { margin-top:72px; }
         .dm-pipe-eyebrow { font-size:0.68rem; font-weight:600; letter-spacing:0.1em; text-transform:uppercase; color:var(--dm-muted); margin-bottom:18px; }
-        .dm-pipe-card { background:var(--dm-card); border:1px solid var(--dm-border); border-radius:14px; padding:8px 10px 2px; box-shadow:0 0 48px var(--dm-primary-glow); }
+        .dm-pipe-card { background:var(--dm-card); border:1px solid var(--dm-border); border-radius:calc(var(--radius) * 1.4); padding:8px 10px 2px; }
 
         /* SECTIONS */
         .dm-section { padding:88px 48px; max-width:1080px; margin:0 auto; }
         .dm-eyebrow { font-size:0.68rem; font-weight:700; letter-spacing:0.1em; text-transform:uppercase; color:var(--dm-primary); margin-bottom:10px; }
-        .dm-section-title { font-size:clamp(1.8rem,3.5vw,2.6rem); font-weight:700; letter-spacing:-0.03em; line-height:1.15; margin-bottom:14px; font-family:var(--font-sans); }
+        .dm-section-title { font-size:clamp(1.8rem,3.5vw,2.6rem); font-weight:700; letter-spacing:-0.03em; line-height:1.15; margin-bottom:14px; font-family:var(--font-display); }
         .dm-section-sub { color:var(--dm-muted); font-size:1rem; max-width:500px; line-height:1.7; }
         .dm-divider { height:1px; margin:0 48px; background:linear-gradient(90deg,transparent,var(--dm-border),transparent); }
 
         /* FEAT GRID */
-        .dm-feat-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(232px,1fr)); gap:14px; margin-top:48px; }
+        .dm-feat-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:48px; }
 
         /* HOW */
         .dm-how-inner { display:grid; grid-template-columns:1fr 1fr; gap:72px; align-items:start; }
 
         /* CHAT */
-        .dm-chat { background:var(--dm-card); border:1px solid var(--dm-border); border-radius:12px; overflow:hidden; box-shadow:0 0 40px var(--dm-primary-glow); }
+        .dm-chat { background:var(--dm-card); border:1px solid var(--dm-border); border-radius:calc(var(--radius) * 1.4); overflow:hidden; }
         .dm-chat-bar { background:var(--dm-card2); border-bottom:1px solid var(--dm-border); padding:12px 16px; display:flex; align-items:center; gap:10px; }
         .dm-dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
         .dm-chat-name { font-size:0.78rem; font-weight:500; color:var(--dm-muted); margin-left:4px; }
@@ -387,44 +352,52 @@ const LandingPage: FC = () => {
         .dm-msg.user { flex-direction:row-reverse; }
         .dm-av { width:27px; height:27px; border-radius:50%; display:grid; place-items:center; font-size:0.65rem; font-weight:700; flex-shrink:0; }
         .dm-av-user { background:var(--dm-primary); color:var(--dm-primary-fg); }
-        .dm-av-ai   { background:var(--dm-primary-subtle); color:var(--dm-primary); border:1px solid var(--dm-primary-dim); }
-        .dm-bubble { background:var(--dm-card2); border:1px solid var(--dm-border); border-radius:10px; padding:10px 13px; font-size:0.81rem; line-height:1.6; max-width:84%; color:var(--dm-fg); }
-        .dm-msg.user .dm-bubble { background:var(--dm-primary-subtle); border-color:var(--dm-primary-dim); }
-        .dm-source-chip { display:inline-flex; align-items:center; gap:5px; background:var(--dm-primary-subtle); border:1px solid var(--dm-primary-dim); border-radius:5px; padding:2px 8px; font-size:0.68rem; color:var(--dm-primary); margin-top:7px; }
+        .dm-av-ai   { background:var(--dm-primary-subtle); color:var(--dm-on-subtle); border:1px solid var(--dm-primary-dim); }
+        .dm-bubble { background:var(--dm-card2); border:1px solid var(--dm-border); border-radius:calc(var(--radius) * 1.4); padding:10px 13px; font-size:0.81rem; line-height:1.6; max-width:84%; color:var(--dm-fg); }
+        .dm-msg.user .dm-bubble { background:var(--dm-primary-subtle); color:var(--dm-on-subtle); border-color:var(--dm-primary-dim); }
+        .dm-source-chip { display:inline-flex; align-items:center; gap:5px; background:var(--dm-primary-subtle); border:1px solid var(--dm-primary-dim); border-radius:5px; padding:2px 8px; font-size:0.68rem; color:var(--dm-on-subtle); margin-top:7px; }
 
         /* COMPARE */
-        .dm-compare { margin-top:48px; background:var(--dm-card); border:1px solid var(--dm-border); border-radius:13px; overflow:hidden; }
+        .dm-compare { margin-top:48px; background:var(--dm-card); border:1px solid var(--dm-border); border-radius:calc(var(--radius) * 1.4); overflow:hidden; }
         .dm-compare-head { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--dm-border); }
         .dm-compare-doc { padding:15px 22px; display:flex; align-items:center; gap:9px; font-size:0.8rem; font-weight:600; }
         .dm-compare-doc:first-child { border-right:1px solid var(--dm-border); }
-        .dm-doc-icon { width:28px; height:28px; border-radius:7px; background:var(--dm-primary-subtle); display:grid; place-items:center; font-size:0.85rem; }
+        .dm-doc-icon { width:28px; height:28px; border-radius:7px; background:var(--dm-primary-subtle); display:grid; place-items:center; color:var(--dm-on-subtle); }
         .dm-compare-row { display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--dm-border); }
         .dm-compare-row:last-child { border-bottom:none; }
         .dm-cell { padding:14px 22px; font-size:0.8rem; color:var(--dm-muted); line-height:1.6; }
         .dm-cell:first-child { border-right:1px solid var(--dm-border); }
         .dm-cell b { color:var(--dm-fg); font-weight:600; }
-        .dm-diff { display:inline-block; background:var(--dm-primary-subtle); border:1px solid var(--dm-primary-dim); color:var(--dm-primary); border-radius:4px; padding:0 6px; font-size:0.66rem; font-weight:700; margin-left:6px; vertical-align:middle; }
+        .dm-compare-q { padding:16px 22px; border-bottom:1px solid var(--dm-border); font-size:0.95rem; font-weight:600; }
+        .dm-compare-q span { font-weight:400; color:var(--dm-muted); }
 
         /* CTA */
         .dm-cta { padding:96px 48px; text-align:center; position:relative; overflow:hidden; }
-        .dm-cta-bg { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse 55% 70% at 50% 50%, var(--dm-primary-glow), transparent 70%); }
-        .dm-cta-title { font-size:clamp(1.9rem,4vw,3rem); font-weight:700; letter-spacing:-0.03em; line-height:1.15; max-width:640px; margin:0 auto 14px; position:relative; z-index:1; font-family:var(--font-sans); }
+        .dm-cta-title { font-size:clamp(1.9rem,4vw,3rem); font-weight:700; letter-spacing:-0.03em; line-height:1.15; max-width:640px; margin:0 auto 14px; position:relative; z-index:1; font-family:var(--font-display); }
         .dm-cta-sub { color:var(--dm-muted); font-size:1rem; margin-bottom:32px; position:relative; z-index:1; }
         .dm-cta-actions { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; position:relative; z-index:1; }
 
         /* FOOTER */
         .dm-footer { border-top:1px solid var(--dm-border); padding:26px 48px; display:flex; align-items:center; justify-content:space-between; font-size:0.77rem; color:var(--dm-muted); }
-        .dm-footer-logo { font-weight:700; color:var(--dm-primary); font-family:var(--font-sans); font-size:0.95rem; letter-spacing:-0.02em; }
+        .dm-footer-logo { font-weight:700; color:var(--dm-primary); font-family:var(--font-display); font-size:0.95rem; letter-spacing:-0.02em; }
 
         /* RESPONSIVE */
+        @media (prefers-reduced-motion:reduce) { .dm-title,.dm-sub,.dm-actions,.dm-clause mark.on { animation:none; } }
+        @media (max-width:960px) { .dm-hero { grid-template-columns:minmax(0,1fr); gap:48px; min-height:0; } }
+        @media (max-width:960px) { .dm-feat-grid { grid-template-columns:repeat(2,1fr); } }
+        @media (max-width:560px) { .dm-feat-grid { grid-template-columns:1fr; } }
+        @media (max-width:360px) { .dm-doc-icon { display:none; } .dm-title { font-size:1.95rem; } }
         @media (max-width:768px) {
           .dm-nav { padding:0 18px; }
           .dm-navlinks { display:none; }
           .dm-hero { padding:96px 20px 64px; }
+          .dm-sheet { padding:24px 20px 16px; }
+          .dm-answer { padding:16px 20px; }
           .dm-section { padding:64px 20px; }
           .dm-how-inner { grid-template-columns:1fr; gap:44px; }
-          .dm-compare-head,.dm-compare-row { grid-template-columns:1fr; }
-          .dm-cell:first-child,.dm-compare-doc:first-child { border-right:none; border-bottom:1px solid var(--dm-border); }
+          .dm-compare-q,.dm-compare-doc,.dm-cell { padding:12px 14px; }
+          .dm-cell { overflow-wrap:anywhere; }
+          .dm-cell b { display:block; }
           .dm-footer { flex-direction:column; gap:10px; text-align:center; }
           .dm-divider { margin:0 20px; }
           .dm-cta { padding:64px 20px; }
@@ -448,39 +421,21 @@ const LandingPage: FC = () => {
 
         {/* HERO */}
         <section className="dm-hero">
-          <div className="dm-hero-bg" />
-          <div className="dm-hero-grid" />
-          <div className="dm-badge">
-            <span className="dm-badge-dot" />
-            RAG-powered · GPT-4.1 mini · Pinecone
-          </div>
-          <h1 className="dm-title">
-            Your documents,<br />
-            <span className="dm-title-green">finally answerable.</span>
-          </h1>
-          <p className="dm-sub">
-            Upload a document. Ask anything. Get grounded answers with cited sources —
-            powered by a full vector retrieval pipeline.
-          </p>
-          <p className="dm-tw-row">
-            Ask it: "<TypeWriter texts={[
-              "What are the key risks in this contract?",
-              "Summarise the methodology section.",
-              "Compare the two reports side by side.",
-              "What changed between version 1 and 2?",
-              "List all action items from the meeting notes.",
-            ]} />"
-          </p>
-          <div className="dm-actions">
-             <Link to="/register" className="dm-btn-primary" style={{ textDecoration: "none" }}>Upload your first document →</Link>
-              <a href="https://github.com/mohsin-shk/DocuMind-BackEnd" target="_blank" rel="noopener noreferrer" className="dm-btn-ghost" style={{ textDecoration: "none" }}>View on GitHub</a>
-          </div>
-          <div className="dm-pipe-section">
-            <p className="dm-pipe-eyebrow">Live RAG pipeline · document → answer</p>
-            <div className="dm-pipe-card">
-              <PipelineCanvas />
+          <div>
+            <h1 className="dm-title">
+              Your documents,<br />
+              <span className="dm-mark">finally answerable.</span>
+            </h1>
+            <p className="dm-sub">
+              Upload a contract, report or paper and ask it a question. DocuMind answers
+              from the text and names its source.
+            </p>
+            <div className="dm-actions">
+               <Link to="/register" className="dm-btn-primary" style={{ textDecoration: "none" }}>Upload your first document</Link>
+                <a href="https://github.com/mohsin-shk/DocuMind-BackEnd" target="_blank" rel="noopener noreferrer" className="dm-btn-ghost" style={{ textDecoration: "none" }}>View on GitHub</a>
             </div>
           </div>
+          <HeroDemo />
         </section>
 
         {/* FEATURES */}
@@ -488,7 +443,7 @@ const LandingPage: FC = () => {
         <section className="dm-section" id="features">
           <p className="dm-eyebrow">Capabilities</p>
           <h2 className="dm-section-title">Everything a document<br />workflow needs</h2>
-          <p className="dm-section-sub">From semantic chunking to multi-document comparison — production-grade vector pipeline, no config required.</p>
+          <p className="dm-section-sub">Upload your files, ask about one or two at a time, and see which documents each answer drew on.</p>
           <div className="dm-feat-grid">
             {features.map(f => <FeatCard key={f.title} {...f} />)}
           </div>
@@ -513,7 +468,7 @@ const LandingPage: FC = () => {
                 <span className="dm-dot" style={{ background: "#ff5f57" }} />
                 <span className="dm-dot" style={{ background: "#febc2e" }} />
                 <span className="dm-dot" style={{ background: "#28c840" }} />
-                <span style={{ fontSize: "0.7rem", marginLeft: 6 }}>📄</span>
+                <FileText size={13} aria-hidden="true" style={{ marginLeft: 6, color: "var(--dm-muted)" }} />
                 <span className="dm-chat-name">annual_report_2024.pdf</span>
               </div>
               <div className="dm-chat-body">
@@ -529,7 +484,7 @@ const LandingPage: FC = () => {
                     <b>2. Professional services</b> — onboarding projects grew by $2.1M.<br />
                     <b>3. API consumption</b> — usage-based billing scaled with customer workloads.
                     <br /><br />
-                    <span className="dm-source-chip">📄 annual_report_2024 · Page 12</span>
+                    <span className="dm-source-chip"><FileText size={11} aria-hidden="true" /> annual_report_2024</span>
                   </div>
                 </div>
                 <div className="dm-msg user">
@@ -541,10 +496,16 @@ const LandingPage: FC = () => {
                   <div className="dm-bubble">
                     The report flags two Q4 risks: macroeconomic headwinds affecting enterprise deal velocity, and supply-chain delays on hardware SKUs.
                     <br /><br />
-                    <span className="dm-source-chip">📄 annual_report_2024 · Page 18</span>
+                    <span className="dm-source-chip"><FileText size={11} aria-hidden="true" /> annual_report_2024</span>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+          <div className="dm-pipe-section">
+            <p className="dm-pipe-eyebrow">How your document becomes an answer</p>
+            <div className="dm-pipe-card">
+              <PipelineCanvas />
             </div>
           </div>
         </section>
@@ -553,12 +514,13 @@ const LandingPage: FC = () => {
         <div className="dm-divider" />
         <section className="dm-section" id="compare">
           <p className="dm-eyebrow">Multi-document</p>
-          <h2 className="dm-section-title">Compare two documents<br />side by side</h2>
-          <p className="dm-section-sub">Upload any two documents and DocuMind surfaces agreements, contradictions, and deltas — automatically.</p>
+          <h2 className="dm-section-title">Compare two documents<br />in one chat</h2>
+          <p className="dm-section-sub">Add two documents to a chat and ask how they differ. DocuMind searches both before it answers.</p>
           <div className="dm-compare">
+            <p className="dm-compare-q"><span>Example question:</span> How do these two contracts differ?</p>
             <div className="dm-compare-head">
-              <div className="dm-compare-doc"><div className="dm-doc-icon">📘</div> contract_v1.pdf</div>
-              <div className="dm-compare-doc"><div className="dm-doc-icon">📙</div> contract_v2.pdf</div>
+              <div className="dm-compare-doc"><div className="dm-doc-icon"><FileText size={15} aria-hidden="true" /></div> contract_v1.pdf</div>
+              <div className="dm-compare-doc"><div className="dm-doc-icon"><FileText size={15} aria-hidden="true" /></div> contract_v2.pdf</div>
             </div>
             {compareRows.map((r, i) => (
               <div className="dm-compare-row" key={i}>
@@ -571,11 +533,10 @@ const LandingPage: FC = () => {
 
         {/* CTA */}
         <section className="dm-cta">
-          <div className="dm-cta-bg" />
           <h2 className="dm-cta-title">Stop reading documents.<br />Start asking them questions.</h2>
           <p className="dm-cta-sub">Free to try. No credit card needed.</p>
           <div className="dm-cta-actions">
-             <Link to="/register" className="dm-btn-primary" style={{ textDecoration: "none" }}>Upload your first document →</Link>
+             <Link to="/register" className="dm-btn-primary" style={{ textDecoration: "none" }}>Upload your first document</Link>
              <a href="https://github.com/mohsin-shk/DocuMind-BackEnd" target="_blank" rel="noopener noreferrer" className="dm-btn-ghost" style={{ textDecoration: "none" }}>View on GitHub</a>
           </div>
         </section>
@@ -583,7 +544,7 @@ const LandingPage: FC = () => {
         {/* FOOTER */}
         <footer className="dm-footer">
           <span className="dm-footer-logo">DocuMind</span>
-          <span>Built with React  · Tailwind  ·  Shadcn  ·  Pinecone ·  GPT-4.1 mini  ·  OpenAI</span>
+          {/* <span>Built with React  · Tailwind  ·  Shadcn  ·  Pinecone ·  GPT-4.1 mini  ·  OpenAI</span> */}
           <span>© 2026 DocuMind</span>
         </footer>
       </div>

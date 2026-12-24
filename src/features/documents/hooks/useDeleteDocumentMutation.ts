@@ -9,6 +9,7 @@ import { deleteDocument } from "@/api/document.api";
 import { queryClient } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/error-message";
+import type { GetAllDocumentsResponse } from "@/types/document.types";
 
 export const useDeleteDocumentMutation =
   () => {
@@ -23,9 +24,9 @@ export const useDeleteDocumentMutation =
         response,
         deletedDocumentId
       ) => {
-        queryClient.setQueryData(
+        queryClient.setQueryData<GetAllDocumentsResponse>(
           queryKeys.documents.all,
-          (oldData: any) => {
+          (oldData) => {
             if (!oldData) {
               return oldData;
             }
@@ -38,11 +39,7 @@ export const useDeleteDocumentMutation =
 
                 documents:
                   oldData.data.documents.filter(
-                    (
-                      document: {
-                        _id: string;
-                      }
-                    ) =>
+                    (document) =>
                       document._id !==
                       deletedDocumentId
                   ),

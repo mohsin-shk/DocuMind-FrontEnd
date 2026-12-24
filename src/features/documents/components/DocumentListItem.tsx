@@ -24,38 +24,27 @@ export default function DocumentListItem({
   const isActive =
     documentId === document._id;
   return (
-    <SidebarMenuItem className="group">
-      <div className="flex items-center gap-1">
-        <SidebarMenuButton
-          asChild
-          isActive={isActive}
-          className="flex-1"
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        tooltip={{
+          children: document.title,
+          className: "wrap-anywhere",
+        }}
+      >
+        <Link
+          to={`/documents/${document._id}`}
         >
-          <Link
-            to={`/documents/${document._id}`}
-          >
-            <FileText />
+          <FileText />
 
-            <span className="truncate">
-              {document.title}
-            </span>
-          </Link>
-        </SidebarMenuButton>
+          <span>{document.title}</span>
+        </Link>
+      </SidebarMenuButton>
 
-        <div
-          className="
-          opacity-0
-          transition-opacity
-          group-hover:opacity-100
-        "
-        >
-          <DocumentItemActions
-            documentId={
-              document._id
-            }
-          />
-        </div>
-      </div>
+      <DocumentItemActions
+        documentId={document._id}
+      />
     </SidebarMenuItem>
   );
 }
