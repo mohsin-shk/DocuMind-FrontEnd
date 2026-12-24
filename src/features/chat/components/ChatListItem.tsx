@@ -23,37 +23,27 @@ export default function ChatListItem({
     chatId === chat._id;
 
   return (
-    <SidebarMenuItem className="group">
-      <div className="flex items-center gap-1">
-        <SidebarMenuButton
-          asChild
-          isActive={isActive}
-          className="flex-1"
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        asChild
+        isActive={isActive}
+        tooltip={{
+          children: chat.title,
+          className: "wrap-anywhere",
+        }}
+      >
+        <Link
+          to={`/chat/${chat._id}`}
         >
-          <Link
-            to={`/chat/${chat._id}`}
-          >
-            <MessageSquare />
+          <MessageSquare />
 
-            <span className="truncate">
-              {chat.title}
-            </span>
+          <span>{chat.title}</span>
+        </Link>
+      </SidebarMenuButton>
 
-          </Link>
-        </SidebarMenuButton>
-        <div
-          className="
-          opacity-0
-          transition-opacity
-          group-hover:opacity-100
-        "
-        >
-          <ChatItemActions
-            chatId={chat._id}
-          />
-        </div>
-
-      </div>
+      <ChatItemActions
+        chatId={chat._id}
+      />
     </SidebarMenuItem>
   );
 }

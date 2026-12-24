@@ -14,5 +14,5 @@ export const useAutoScroll = (
 
       behavior: "smooth",
     });
-  }, [dependency]);
+  }, [ref, dependency]);
 };

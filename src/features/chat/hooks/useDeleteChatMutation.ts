@@ -9,6 +9,7 @@ import {
 import { queryClient } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
 import { getErrorMessage } from "@/lib/error-message";
+import type { GetAllChatsResponse } from "@/types/chat.types";
 
 export const useDeleteChatMutation =
   () => {
@@ -23,9 +24,9 @@ export const useDeleteChatMutation =
         response,
         deletedChatId
       ) => {
-        queryClient.setQueryData(
+        queryClient.setQueryData<GetAllChatsResponse>(
           queryKeys.chats.all,
-          (oldData: any) => {
+          (oldData) => {
             if (!oldData) {
               return oldData;
             }
@@ -33,7 +34,7 @@ export const useDeleteChatMutation =
             return {
               ...oldData,
               data: oldData.data.filter(
-                (chat: { _id: string }) =>
+                (chat) =>
                   chat._id !== deletedChatId
               ),
             };

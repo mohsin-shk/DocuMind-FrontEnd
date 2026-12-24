@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   MoreHorizontal,
   Trash2,
@@ -19,7 +20,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 import { Button } from "@/components/ui/button";
@@ -38,8 +38,14 @@ export default function ChatHeaderActions({
   const deleteChatMutation =
     useDeleteChatMutation();
 
+  const [isDeleteOpen, setIsDeleteOpen] =
+    useState(false);
+
   return (
-    <AlertDialog>
+    <AlertDialog
+      open={isDeleteOpen}
+      onOpenChange={setIsDeleteOpen}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -53,17 +59,15 @@ export default function ChatHeaderActions({
         <DropdownMenuContent
           align="end"
         >
-          <AlertDialogTrigger asChild>
-            <DropdownMenuItem
-              onSelect={(event) =>
-                event.preventDefault()
-              }
-              className="text-destructive"
-            >
-              <Trash2 className="mr-2 size-4" />
-              Delete Chat
-            </DropdownMenuItem>
-          </AlertDialogTrigger>
+          <DropdownMenuItem
+            onSelect={() =>
+              setIsDeleteOpen(true)
+            }
+            className="text-destructive"
+          >
+            <Trash2 className="mr-2 size-4" />
+            Delete Chat
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 

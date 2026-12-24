@@ -3,11 +3,12 @@ import {
   // Upload,
   // FileText,
   // MessageSquare,
-  // Plus,
+  Plus,
   Settings,
 } from "lucide-react";
 // import logo from "/src/assets/documind_logo.png"
 // import { Button } from "@/components/ui/button";
+import SidebarActionButton from "@/components/layout/SidebarActionButton";
 import CreateChatDialog from "@/features/chat/components/CreateChatDialog";
 import ChatSidebarSection from "@/features/chat/components/ChatSidebarSection";
 import DocumentUploadButton
@@ -49,8 +50,16 @@ export default function AppSidebar() {
           <DocumentUploadButton
             buttonText="Upload"
             variant="outline"
+            collapsible
           />
-          <CreateChatDialog />
+          <CreateChatDialog
+            trigger={
+              <SidebarActionButton
+                icon={Plus}
+                label="New Chat"
+              />
+            }
+          />
         </div>
       </SidebarHeader>
 
@@ -58,7 +67,7 @@ export default function AppSidebar() {
           CONTENT
       ======================================== */}
 
-      <SidebarContent>
+      <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
         {/* Documents */}
         <DocumentSidebarSection />
 
@@ -74,7 +83,7 @@ export default function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton>
+            <SidebarMenuButton tooltip="Settings">
               <Settings />
               <span>Settings</span>
             </SidebarMenuButton>

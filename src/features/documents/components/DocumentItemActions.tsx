@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   MoreHorizontal,
   Trash2,
@@ -5,8 +6,7 @@ import {
 import { FileText } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
-import { Button }
-  from "@/components/ui/button";
+import { SidebarMenuAction } from "@/components/ui/sidebar";
 
 import {
   DropdownMenu,
@@ -24,7 +24,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 
 import {
@@ -43,20 +42,23 @@ export default function DocumentItemActions({
 
   const navigate = useNavigate();
 
+  const [isDeleteOpen, setIsDeleteOpen] =
+    useState(false);
+
   return (
-    <AlertDialog>
+    <AlertDialog
+      open={isDeleteOpen}
+      onOpenChange={setIsDeleteOpen}
+    >
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="
-              size-7
-              text-muted-foreground
-            "
+          <SidebarMenuAction
+            showOnHover
+            aria-label="Document actions"
+            className="text-muted-foreground"
           >
-            <MoreHorizontal className="size-4" />
-          </Button>
+            <MoreHorizontal />
+          </SidebarMenuAction>
         </DropdownMenuTrigger>
 
         <DropdownMenuContent
@@ -72,18 +74,16 @@ export default function DocumentItemActions({
 
             Open Document
           </DropdownMenuItem>
-          <AlertDialogTrigger asChild>
-            <DropdownMenuItem
-              onSelect={(event) =>
-                event.preventDefault()
-              }
-              className="text-destructive"
-            >
-              <Trash2 className="mr-2 size-4" />
+          <DropdownMenuItem
+            onSelect={() =>
+              setIsDeleteOpen(true)
+            }
+            className="text-destructive"
+          >
+            <Trash2 className="mr-2 size-4" />
 
-              Delete Document
-            </DropdownMenuItem>
-          </AlertDialogTrigger>
+            Delete Document
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
 
