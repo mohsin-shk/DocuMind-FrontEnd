@@ -50,10 +50,20 @@ export default function ChatComposer({
       return;
     }
 
-    sendMessageMutation.mutate({
-      chatId,
-      content: trimmed,
-    });
+    sendMessageMutation.mutate(
+      {
+        chatId,
+        content: trimmed,
+      },
+      {
+        // Put the question back so it can be resent, unless
+        // the user has already started typing a new one
+        onError: () =>
+          setContent(
+            (current) => current || trimmed
+          ),
+      }
+    );
 
     setContent("");
   };
