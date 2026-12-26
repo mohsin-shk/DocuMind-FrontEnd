@@ -1,9 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { sendMessage } from "@/api/chat.api";
 
 import { queryClient } from "@/lib/query-client";
 import { queryKeys } from "@/lib/query-keys";
+import { getErrorMessage } from "@/lib/error-message";
 
 import type {
   GetChatWithMessagesResponse,
@@ -165,10 +167,14 @@ export const useSendMessageMutation =
       },
 
       onError: (
-        _error,
+        error,
         variables,
         context
       ) => {
+        toast.error(
+          getErrorMessage(error)
+        );
+
         if (
           context?.previousChatData
         ) {

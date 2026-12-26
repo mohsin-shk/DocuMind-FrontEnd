@@ -14,11 +14,6 @@ export const useUploadDocumentMutation =
       mutationFn: uploadDocument,
 
       onSuccess: (response) => {
-        queryClient.invalidateQueries({
-          queryKey:
-            queryKeys.documents.all,
-        });
-
         toast.success(
           response.message
         );
@@ -28,6 +23,15 @@ export const useUploadDocumentMutation =
         toast.error(
           getErrorMessage(error)
         );
+      },
+
+      // Runs after success AND failure: a document that failed
+      // processing is still saved and still uses an upload slot
+      onSettled: () => {
+        queryClient.invalidateQueries({
+          queryKey:
+            queryKeys.documents.all,
+        });
       },
     });
   };

@@ -76,6 +76,12 @@ export const useDeleteDocumentMutation =
         toast.error(
           getErrorMessage(error)
         );
+
+        // the server may have changed the document's status
+        queryClient.invalidateQueries({
+          queryKey:
+            queryKeys.documents.all,
+        });
       },
     });
   };

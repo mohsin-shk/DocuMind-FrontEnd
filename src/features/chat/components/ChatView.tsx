@@ -89,7 +89,10 @@ export default function ChatView({
         />
       </div>
 
+      {/* key: each chat gets its own input box, so a failed
+          question can't reappear in a different chat */}
       <ChatComposer
+        key={chatId}
         chatId={chatId}
         sendMessageMutation={
           sendMessageMutation
