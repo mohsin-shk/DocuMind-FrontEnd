@@ -61,6 +61,9 @@ export default function DocumentSelector({
             document._id
           );
 
+        const isReady =
+          document.processingStatus === "ready";
+
         return (
           <Button
             key={document._id}
@@ -71,6 +74,7 @@ export default function DocumentSelector({
                 : "outline"
             }
             className="w-full justify-start"
+            disabled={!isReady}
             onClick={() =>
               onSelect(
                 document
@@ -82,6 +86,14 @@ export default function DocumentSelector({
             <span className="truncate">
               {document.title}
             </span>
+
+            {!isReady && (
+              <span className="ml-auto shrink-0 text-xs">
+                {document.processingStatus === "failed"
+                  ? "Failed"
+                  : "Processing"}
+              </span>
+            )}
           </Button>
         );
       })}
