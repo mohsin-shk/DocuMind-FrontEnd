@@ -1,4 +1,4 @@
-import { FileText } from "lucide-react";
+import { FileText, TriangleAlert } from "lucide-react";
 import { Link, useParams }
   from "react-router-dom";
 import DocumentItemActions from "./DocumentItemActions";
@@ -23,6 +23,10 @@ export default function DocumentListItem({
 
   const isActive =
     documentId === document._id;
+
+  const hasFailed =
+    document.processingStatus === "failed";
+
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
@@ -36,9 +40,21 @@ export default function DocumentListItem({
         <Link
           to={`/documents/${document._id}`}
         >
-          <FileText />
+          {hasFailed ? (
+            <TriangleAlert className="text-destructive" />
+          ) : (
+            <FileText />
+          )}
 
-          <span>{document.title}</span>
+          <span className="truncate">
+            {document.title}
+          </span>
+
+          {hasFailed && (
+            <span className="ml-auto shrink-0 text-xs text-destructive">
+              Failed
+            </span>
+          )}
         </Link>
       </SidebarMenuButton>
 
